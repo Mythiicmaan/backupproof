@@ -149,6 +149,36 @@ Design changes so BackupProof still works if F2 turns out false:
   finished within `catch_up_hours` (default 20), so logging on at 08:00 after the 02:00 run
   does nothing. The window is 20 h, not 24 h, so a 02:00 run that finishes late still
   counts.
+## Install, uninstall, docs
+
+- D27. There are two tasks rather than one task with two triggers. The logon run needs
+  `--catch-up` and the daily run must not have it. Otherwise logging on at 08:00 would
+  make the next 02:00 run skip, since 18 h is under the catch-up window. HubWatch watches
+  `BackupProof-Daily`.
+- D28. Tasks run with LogonType Interactive (only while you are logged on) at
+  RunLevel Limited. "Run whether logged on or not" would mean storing your Windows password
+  or using S4U, and S4U can't reach network credentials. The always-on desktop is normally
+  logged on, and the logon task plus StartWhenAvailable cover the gaps.
+- D29. Non-admin accounts are sometimes refused an at-logon trigger. When that happens,
+  install.ps1 falls back to a Startup-folder shortcut that runs the same catch-up command,
+  and uninstall removes either one. The spec's "startup entries" (and an HKCU Run value)
+  cover this case.
+- D30. install.ps1 does not copy a starter config. Creating the config is listed in
+  HUMAN-STEPS (`discover --output`), and `discover` refuses to overwrite an existing file.
+  A copied example would collide with that and would hold placeholder sets.
+- D31. uninstall.ps1 keeps `.venv` unless `-RemoveVenv` is given (it is in the repo and
+  holds no data). It never removes the shared `homeapps-smtp` credential. Install creates
+  no firewall rules (no server); uninstall still removes any rule named `BackupProof*` and
+  explains that this may need admin.
+- D32. The scheduled tasks use `pythonw.exe` so no console window appears at 02:00. The CLI
+  handles `sys.stdout`/`sys.stderr` being `None`. A smoke test runs that exact
+  `pythonw -m backupproof check --task` command.
+- D33. Both .ps1 files are ASCII-only and use Windows PowerShell 5.1 syntax: no `??`, no
+  ternary, no `&&`. PS 5.1 is what Windows 10 ships, and it reads BOM-less UTF-8 as ANSI.
+- D34. A repo-hygiene test scans every file git would commit for email addresses (except
+  example.com), `C:\Users\<name>` paths, tailnet hostnames, and this machine's user and
+  computer name. The names are read at test time and never written down. The fake data
+  uses names like `alice` and `DESKTOP-FAKE`.
 - D16. Reading a file can update its NTFS last-access time, if the volume has access-time
   updates on. That is file-system metadata, not a write by BackupProof. Avoiding it would
   need a write-attributes handle, which would break the "read-only handles only" rule.

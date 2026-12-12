@@ -113,7 +113,8 @@ Acceptance (pytest):
   → report. No process is left running.
 - `install.ps1` / `uninstall.ps1` are per-user (no admin) and support `-WhatIf`.
   - install: creates the venv, installs pinned requirements (wheels only), installs the
-    package editable, creates the app dir and config, and registers two tasks:
+    package editable, and creates the app dir. The config is created with `discover`, as a
+    HUMAN-STEP. It then registers two tasks:
     `BackupProof-Daily` (02:00) and `BackupProof-Logon` (catch-up). Both use IgnoreNew and
     restart on failure 3x at 1 min. If the logon trigger can't be registered, it falls back to
     a Startup-folder shortcut.
