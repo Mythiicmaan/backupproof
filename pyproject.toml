@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "backupproof"
+version = "0.1.0"
+description = "Read-only verifier that proves an external backup drive is fresh and restorable."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["keyring==25.7.0"]
+classifiers = [
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: Microsoft :: Windows",
+    "Environment :: Console",
+]
+
+[project.scripts]
+backupproof = "backupproof.cli:main"
+
+[tool.setuptools]
+packages = ["backupproof"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"

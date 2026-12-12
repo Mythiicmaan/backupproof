@@ -1,0 +1,37 @@
+# Python / tooling
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Runtime data: lives in %LOCALAPPDATA%\BackupProof, never in the repo
+data/
+logs/
+*.log
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+exports/
+status.json
+backupproof.lock
+
+# Secrets and personal config
+.env
+.env.*
+config.toml
+*.local.toml
+
+# Personal files
+PROMPT.md
+personal/
+*.personal.*
+.claude/settings.local.json
