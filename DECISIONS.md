@@ -92,3 +92,27 @@ Design changes so BackupProof still works if F2 turns out false:
   unverified.
 - D10. `[email] enabled = true` stays the default as the spec says, so a config with email
   enabled must have sender and recipient set. The example uses `example.com` placeholders.
+
+## Verification
+
+- D11. Each sampled file is read in a single pass: one read from the drive feeds both the
+  SHA-256 and the temp copy, so drive I/O is not doubled. The temp copy is then re-hashed
+  and compared, and deleted in a `finally` block.
+- D12. A file bigger than `copy_max_mb` (default 4096) is read in full and hashed, but not
+  copied. The same happens if copying would leave less than 512 MB free in `%TEMP%`.
+  System images can be hundreds of GB and would fill the system disk. The full read still
+  proves every byte is readable. This is reported as a note, not a problem.
+- D13. The 10-minute budget applies to each set and covers sampling only, not the directory
+  walk. When time runs out mid-file the sample is `partial`, which is not a failure; files
+  not yet started are not counted.
+- D14. Source comparison runs only for formats that map files 1:1 (mirror, File History). A
+  source counts as unchanged if its mtime is at most backup mtime + 2 s (FAT resolution).
+  This covers both copies that keep the original mtime and copies stamped at copy time. A
+  newer source means the comparison is skipped (`changed`). A missing source is recorded
+  but is not a problem, since deleting from the source is normal.
+- D15. Severity: FAIL (alerts) covers unreadable or I/O-error files, a temp copy that differs
+  from the read, and a source mismatch. WARN (summary only) covers a file that vanished or
+  changed during the check, which happens when a backup tool is running.
+- D16. Reading a file can update its NTFS last-access time, if the volume has access-time
+  updates on. That is file-system metadata, not a write by BackupProof. Avoiding it would
+  need a write-attributes handle, which would break the "read-only handles only" rule.
