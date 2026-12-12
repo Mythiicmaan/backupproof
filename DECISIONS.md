@@ -113,6 +113,19 @@ Design changes so BackupProof still works if F2 turns out false:
 - D15. Severity: FAIL (alerts) covers unreadable or I/O-error files, a temp copy that differs
   from the read, and a source mismatch. WARN (summary only) covers a file that vanished or
   changed during the check, which happens when a backup tool is running.
+- D17. Exit codes: 0 = no FAIL, 1 = FAIL findings, 2 = error (config, safety stop, crash),
+  3 = another instance running. The scheduled tasks pass `--task`, which returns 0 whenever
+  the check itself ran, even with findings or another instance running. Reasons: Task
+  Scheduler's restart-on-failure would otherwise rerun a check that has already emailed
+  you, and HubWatch should read the task result as "the app is healthy". Findings reach
+  you by email, not through the task result.
+- D18. When the drive is missing or is the wrong one, every set is stored as FAIL with that
+  same problem, so `report` shows why each set wasn't checked. The alert lists the problem
+  only once.
+- D19. A drive found without a label or serial check is a note in the output, not a WARN.
+  Otherwise every demo and test run, and every letter-only config, would show WARN forever.
+- D20. Each set is isolated: an unexpected exception in one set becomes an `internal_error`
+  FAIL for that set, and the other sets are still checked.
 - D16. Reading a file can update its NTFS last-access time, if the volume has access-time
   updates on. That is file-system metadata, not a write by BackupProof. Avoiding it would
   need a write-attributes handle, which would break the "read-only handles only" rule.

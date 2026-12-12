@@ -128,6 +128,75 @@ def cmd_discover(args) -> int:
     return EXIT_OK
 
 
+# ---------------------------------------------------------------------------- check
+
+
+def _log_file():
+    return paths.log_dir() / "backupproof.log"
+
+
+def cmd_check(args) -> int:
+    from backupproof.app import guard_write_locations, perform_check
+    from backupproof.drive import locate_drive
+    from backupproof.lock import AlreadyRunning
+    from backupproof.logsetup import setup_logging
+    from backupproof.report import format_outcome, has_failures
+
+    cfg = load_config(_config_file(args))
+    if args.sets:
+        known = {s.name.lower() for s in cfg.sets}
+        unknown = [n for n in args.sets if n.lower() not in known]
+        if unknown:
+            raise ConfigError(f"unknown set name(s): {', '.join(unknown)}")
+    drive = locate_drive(cfg.drive)
+    guard_write_locations(drive)  # before anything is written (logs, DB, lock, temp)
+    setup_logging(verbose=args.verbose, console=not args.task, log_file=_log_file())
+    trigger = ("logon" if args.catch_up else "task") if args.task else "manual"
+    try:
+        outcome = perform_check(
+            cfg,
+            drive=drive,
+            trigger=trigger,
+            catch_up=args.catch_up,
+            send_email=not args.no_email,
+            only_sets=args.sets,
+        )
+    except AlreadyRunning as exc:
+        log.warning("%s", exc)
+        _err(f"busy: {exc}")
+        return EXIT_OK if args.task else EXIT_BUSY
+    _out(format_outcome(outcome))
+    if outcome.skipped:
+        return EXIT_OK
+    if has_failures(outcome) and not args.task:
+        return EXIT_FINDINGS
+    return EXIT_OK
+
+
+# ---------------------------------------------------------------------------- report
+
+
+def cmd_report(args) -> int:
+    from backupproof.db import Store
+    from backupproof.report import format_report
+
+    if args.days < 1:
+        raise ConfigError("--days must be at least 1")
+    if not paths.db_path().is_file() and not (args.send or args.weekly):
+        _out("No results yet. Run `backupproof check` first.")
+        return EXIT_OK
+    with Store(paths.db_path()) as store:
+        _out(format_report(store, days=args.days))
+    return EXIT_OK
+
+
+def _early_file_log_allowed(args) -> bool:
+    """Before the drive is known, only log to the app data folder if it can't be on the
+    backup drive: it must not sit on the default backup drive letter (H:)."""
+    app_drive = os.path.splitdrive(os.path.abspath(paths.app_dir()))[0].upper()
+    return app_drive not in ("", "H:")
+
+
 # ---------------------------------------------------------------------------- main
 
 
@@ -137,14 +206,29 @@ def main(argv: list[str] | None = None) -> int:
     if not args.command:
         parser.print_help(sys.stdout)
         return EXIT_OK
+    commands = {"check": cmd_check, "report": cmd_report, "discover": cmd_discover}
     try:
-        if args.command == "discover":
-            return cmd_discover(args)
-        parser.error(f"unknown command {args.command}")
+        return commands[args.command](args)
     except ConfigError as exc:
-        _err(f"config error: {exc}")
+        _report_error(args, f"config error: {exc}")
         return EXIT_ERROR
     except UnsafeWriteError as exc:
-        _err(f"safety stop: {exc}")
+        _report_error(args, f"safety stop: {exc}", allow_file=False)
         return EXIT_ERROR
-    return EXIT_ERROR
+    except Exception as exc:  # unexpected: log with traceback, exit 2 (task restarts up to 3x)
+        _report_error(args, f"unexpected error: {exc!r}", exc_info=True)
+        return EXIT_ERROR
+    finally:
+        from backupproof.logsetup import close_logging
+
+        close_logging()
+
+
+def _report_error(args, message: str, exc_info: bool = False, allow_file: bool = True) -> None:
+    _err(message)
+    logger = logging.getLogger("backupproof")
+    if allow_file and not logger.handlers and getattr(args, "task", False) and _early_file_log_allowed(args):
+        from backupproof.logsetup import setup_logging
+
+        setup_logging(console=False, log_file=_log_file())
+    logger.error(message, exc_info=exc_info)

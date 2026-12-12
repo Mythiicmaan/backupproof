@@ -66,6 +66,59 @@ def make_fake_drive(root: Path, now: float | None = None, *, seed: int = 7) -> d
     return {"root": root, "mirror": mirror, "source": source, "filehistory": fh}
 
 
+def config_text(root: Path, source: Path | None = None, *, email: bool = False, check_extra: str = "", sets_extra: str = "") -> str:
+    """A config.toml for the fake drive (email disabled unless asked)."""
+    src_line = f"source = '{source}'" if source else ""
+    email_block = (
+        "enabled = true\nsender = 'sender@example.com'\nrecipient = 'me@example.com'\n"
+        if email
+        else "enabled = false\n"
+    )
+    return f"""
+[drive]
+root = '{root}'
+
+[check]
+sample_size = 50
+sample_seed = 1234
+{check_extra}
+
+[email]
+{email_block}
+
+[[sets]]
+name = "file-history"
+path = "FileHistory"
+format = "filehistory"
+max_age_hours = 48
+
+[[sets]]
+name = "system-image"
+path = "WindowsImageBackup"
+format = "windows_image"
+max_age_hours = 192
+drop_threshold_pct = 0
+
+[[sets]]
+name = "macrium"
+path = "Macrium"
+max_age_hours = 192
+
+[[sets]]
+name = "veeam"
+path = "Veeam"
+max_age_hours = 48
+
+[[sets]]
+name = "photos"
+path = 'Mirror\\Photos'
+format = "mirror"
+max_age_hours = 48
+{src_line}
+{sets_extra}
+"""
+
+
 def snapshot(root: Path) -> dict[str, tuple[int, int, str]]:
     """Map relative path -> (size, mtime_ns, sha256) for every file under root."""
     snap = {}
