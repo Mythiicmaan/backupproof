@@ -1,0 +1,51 @@
+# BackupProof configuration (example with placeholder values).
+# Real file: %LOCALAPPDATA%\BackupProof\config.toml (never stored in the repo).
+# Easiest start:  backupproof discover --output "%LOCALAPPDATA%\BackupProof\config.toml"
+# BackupProof only READS the backup drive. It never writes to it.
+
+[drive]
+letter = "H:"            # expected drive letter (a hint; label/serial win if the letter changes)
+label = "BACKUPDRIVE"    # volume label; `backupproof discover` prints the real one
+# serial = "ABCD-1234"   # volume serial number (strongest identity check)
+# root = 'D:\FakeDrive'  # explicit folder instead of a drive (demos/tests only)
+
+[check]
+sample_size = 50              # files fully read + verified per set, per run
+sample_budget_seconds = 600   # time budget for sampling, per set
+drop_threshold_pct = 20       # alert if file count or total size drops more than this vs last run (0 = off)
+copy_max_mb = 4096            # bigger sampled files are read + hashed but not copied to %TEMP%
+catch_up_hours = 20           # `check --catch-up` (at logon) skips if a check finished this recently
+realert_hours = 72            # don't repeat an identical alert email more often than this
+summary_weekday = "sunday"    # weekly summary day, or "never"
+
+[email]
+enabled = true
+smtp_host = "smtp.gmail.com"
+smtp_port = 587
+security = "starttls"         # "starttls" (port 587) or "ssl" (port 465)
+sender = "sender@example.com"
+recipient = "you@example.com"
+keyring_service = "homeapps-smtp"   # password = keyring.get_password(keyring_service, sender)
+
+# One [[sets]] block per backup set. `path` is relative to the drive root.
+# format: filehistory | windows_image | macrium | veeam | mirror (detected automatically if omitted)
+
+[[sets]]
+name = "file-history"
+path = "FileHistory"
+format = "filehistory"
+max_age_hours = 48
+
+[[sets]]
+name = "system-image"
+path = "WindowsImageBackup"
+format = "windows_image"
+max_age_hours = 192
+drop_threshold_pct = 0        # image retention makes file counts swing; rely on freshness
+
+[[sets]]
+name = "photos-mirror"
+path = 'Mirror\Photos'
+format = "mirror"
+max_age_hours = 48
+# source = 'C:\Users\you\Pictures'   # optional: compare SHA-256 with the source when unchanged

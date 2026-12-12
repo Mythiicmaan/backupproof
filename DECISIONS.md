@@ -74,3 +74,21 @@ Design changes so BackupProof still works if F2 turns out false:
 - D4. Tests and smoke tests point `BACKUPPROOF_HOME` (the app-data override) and `TEMP`/`TMP`
   at pytest temp dirs, so they never touch the real `%LOCALAPPDATA%\BackupProof`, `%TEMP%` or
   any real drive. No test queries real volume information.
+- D5. No license file is added. A license line needs a copyright holder's name, which counts
+  as personal data here. Pick a license before publishing (HUMAN-STEPS).
+
+## Configuration and drive detection
+
+- D6. Set paths are stored relative to the drive root, and a leading drive letter in config
+  is removed (`H:\FileHistory` becomes `FileHistory`). If Windows gives the drive another
+  letter, finding it by label or serial still works.
+- D7. Unknown config keys are an error, not a warning. A typo such as `max_age_hour` would
+  otherwise turn a check off without anyone noticing.
+- D8. The config file may be UTF-8 (with or without BOM) or UTF-16 with BOM, because
+  Windows PowerShell 5.1's `>` writes UTF-16. `discover --output` always writes UTF-8.
+- D9. The drive is found by serial first (strongest), then label, then letter. A volume at
+  the expected letter that has the wrong label or serial is a FAIL (`drive_mismatch`) and is
+  never checked. A letter-only config works, but the report marks the drive identity as
+  unverified.
+- D10. `[email] enabled = true` stays the default as the spec says, so a config with email
+  enabled must have sender and recipient set. The example uses `example.com` placeholders.
