@@ -151,6 +151,13 @@ class Store:
             "SELECT * FROM runs WHERE finished_at IS NOT NULL AND status != 'ERROR' ORDER BY id DESC LIMIT 1"
         ).fetchone()
 
+    def run_before(self, run_id: int) -> sqlite3.Row | None:
+        """The most recent completed run before ``run_id``."""
+        return self.conn.execute(
+            "SELECT * FROM runs WHERE id < ? AND finished_at IS NOT NULL AND status != 'ERROR' ORDER BY id DESC LIMIT 1",
+            (run_id,),
+        ).fetchone()
+
     def runs_since(self, ts: float) -> list[sqlite3.Row]:
         return self.conn.execute("SELECT * FROM runs WHERE started_at >= ? ORDER BY id", (ts,)).fetchall()
 

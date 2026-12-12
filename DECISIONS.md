@@ -126,6 +126,29 @@ Design changes so BackupProof still works if F2 turns out false:
   Otherwise every demo and test run, and every letter-only config, would show WARN forever.
 - D20. Each set is isolated: an unexpected exception in one set becomes an `internal_error`
   FAIL for that set, and the other sets are still checked.
+## Notifications, lock, scheduling
+
+- D21. Alerts are deduplicated by the set of `set:code` failures. An identical alert repeats
+  at most every `realert_hours` (default 72). It goes out sooner if the problems change, or
+  if the previous run had no FAIL (the problem cleared and came back). This keeps the
+  "email only on problems" promise without a daily email for one long-running issue. The
+  Sunday summary still lists every open problem.
+- D22. The weekly summary is due once per `summary_weekday` (Sunday) week. Whichever run
+  first sees that no summary was sent since the most recent Sunday 00:00 sends it, so a
+  missed Sunday is caught up on Monday. On a fresh install the first summary waits for a
+  Sunday. A failed send does not count and is retried on the next run.
+- D23. Problems clearing does not trigger an "all clear" email; that would break "email
+  only on problems". The weekly summary shows that things recovered.
+- D24. Outgoing mail gets a `Message-ID` on the `backupproof.invalid` domain, so the PC's
+  hostname never ends up in email headers.
+- D25. The single-instance lock is an msvcrt byte-range lock on
+  `%LOCALAPPDATA%\BackupProof\backupproof.lock`. Windows releases it if the process dies, so
+  a crash never leaves a stale lock. Task Scheduler's IgnoreNew covers one task; the lock
+  covers the daily and logon tasks overlapping, and manual runs.
+- D26. Catch-up: the logon task runs `check --task --catch-up`. That skips the check if one
+  finished within `catch_up_hours` (default 20), so logging on at 08:00 after the 02:00 run
+  does nothing. The window is 20 h, not 24 h, so a 02:00 run that finishes late still
+  counts.
 - D16. Reading a file can update its NTFS last-access time, if the volume has access-time
   updates on. That is file-system metadata, not a write by BackupProof. Avoiding it would
   need a write-attributes handle, which would break the "read-only handles only" rule.

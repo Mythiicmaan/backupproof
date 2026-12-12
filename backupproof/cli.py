@@ -177,16 +177,40 @@ def cmd_check(args) -> int:
 
 
 def cmd_report(args) -> int:
+    import time
+
+    from backupproof import notify
+    from backupproof.app import guard_write_locations
+    from backupproof.config import Config
     from backupproof.db import Store
+    from backupproof.drive import locate_drive
+    from backupproof.logsetup import setup_logging
     from backupproof.report import format_report
 
     if args.days < 1:
         raise ConfigError("--days must be at least 1")
-    if not paths.db_path().is_file() and not (args.send or args.weekly):
+    cfg_file = _config_file(args)
+    cfg = load_config(cfg_file) if (args.send or cfg_file.is_file()) else None
+    if cfg is not None:
+        guard_write_locations(locate_drive(cfg.drive))  # the DB/log must never be on the backup drive
+    if not paths.db_path().is_file() and not args.send:
         _out("No results yet. Run `backupproof check` first.")
         return EXIT_OK
+    now = time.time()
+    if args.send:
+        if not cfg.email.enabled:
+            raise ConfigError("[email] enabled = false, so nothing can be sent")
+        setup_logging(verbose=args.verbose, console=True, log_file=_log_file())
+        with Store(paths.db_path()) as store:
+            result = notify.send_summary_now(cfg, store, now)
+        _out(result)
+        return EXIT_ERROR if "FAILED" in result else EXIT_OK
     with Store(paths.db_path()) as store:
-        _out(format_report(store, days=args.days))
+        if args.weekly:
+            subject, body = notify.build_summary(store, cfg or Config(), now)
+            _out(f"Subject: {subject}\n\n{body}")
+        else:
+            _out(format_report(store, now, days=args.days))
     return EXIT_OK
 
 
