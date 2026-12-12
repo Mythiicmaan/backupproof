@@ -171,6 +171,10 @@ else {
 
 # --- Done --------------------------------------------------------------------------------
 Write-Host ''
+if ($WhatIfPreference) {
+    Write-Host 'Preview finished (-WhatIf): nothing was changed. Run again without -WhatIf to install.' -ForegroundColor Yellow
+    return
+}
 Write-Host 'Install finished. Next steps (also in README -> HUMAN-STEPS):' -ForegroundColor Green
 Write-Host '  1. .venv\Scripts\python -m keyring set homeapps-smtp <sender>   (skip if another home app already set it)'
 Write-Host "  2. .venv\Scripts\backupproof discover --output `"$AppDir\config.toml`""

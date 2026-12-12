@@ -73,6 +73,8 @@ def test_script_basics(name):
     # never elevate or use schtasks/runas
     for banned in ("schtasks", "runas", "-Verb RunAs", "Start-Process"):
         assert banned.lower() not in text.lower()
+    # a -WhatIf preview must say so instead of claiming it finished
+    assert "if ($WhatIfPreference)" in text and "Preview finished (-WhatIf): nothing was changed" in text
 
 
 def test_install_task_settings():

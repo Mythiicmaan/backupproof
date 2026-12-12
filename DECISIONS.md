@@ -187,6 +187,21 @@ Design changes so BackupProof still works if F2 turns out false:
   writes `state = ERROR`, but only after the write-location guard has passed. It gives
   HubWatch a richer signal than the task result, with no port.
 - D36. `report --json` gives the same data as `report` in machine-readable form.
+## Changes after the first real setup
+
+- D37. Emails now have a plain-text part and an HTML part. The HTML is the same text inside
+  `<pre>` in a fixed-width font, because Gmail's proportional font broke the table columns.
+  It is still one body: no templates, no images, no tracking.
+- D38. `discover` adds a comment when a mirror folder has 2 or more subfolders, suggesting
+  one set per subfolder. The first real drive kept several apps' backups in one `Backups`
+  folder, and a single set there would hide one app's backups stopping as long as another
+  app kept writing. It stays a comment rather than an automatic split, since subfolders
+  can also be one backup's internal structure.
+- D39. `install.ps1` / `uninstall.ps1` used to say "finished" under `-WhatIf`. They now say
+  the preview changed nothing.
+- D40. The default daily time stays 02:00 (from the spec). The README now advises scheduling
+  checks after nightly backup jobs with `install.ps1 -DailyTime`, and explains how
+  `max_age_hours` (25 vs 48) decides whether one missed night or two triggers an alert.
 - D16. Reading a file can update its NTFS last-access time, if the volume has access-time
   updates on. That is file-system metadata, not a write by BackupProof. Avoiding it would
   need a write-attributes handle, which would break the "read-only handles only" rule.

@@ -107,11 +107,26 @@ def test_alert_uses_starttls_and_keyring_password(tmp_path, smtp, fake_keyring):
     assert conn.calls == ["ehlo", "starttls", "ehlo", ("login", "sender@example.com", PASSWORD), "send", "quit"]
     assert conn.msg["To"] == "me@example.com" and conn.msg["From"] == "sender@example.com"
     assert "backup drive not available" in conn.msg["Subject"]
-    assert "drive_missing" in conn.msg.get_content()
+    assert "drive_missing" in conn.msg.get_body(preferencelist=("plain",)).get_content()
     assert "backupproof.invalid" in conn.msg["Message-ID"]
     assert any("alert email sent" in n for n in out.notes)
     with Store(paths.db_path()) as store:
         assert store.last_notification("alert")["ok"] == 1
+
+
+def test_email_has_plain_and_fixed_width_html_parts():
+    from backupproof.config import EmailConfig
+
+    cfg = EmailConfig(sender="sender@example.com", recipient="me@example.com")
+    body = "SET    STATUS\n-----  ------\nphotos <FAIL> & more"
+    msg = notify.build_message(cfg, "subject", body)
+    assert msg.get_content_type() == "multipart/alternative"
+    plain = msg.get_body(preferencelist=("plain",)).get_content()
+    html_part = msg.get_body(preferencelist=("html",)).get_content()
+    assert plain.strip() == body
+    assert "<pre" in html_part and "monospace" in html_part
+    assert "photos &lt;FAIL&gt; &amp; more" in html_part  # escaped, table spacing preserved
+    assert "SET    STATUS" in html_part
 
 
 def test_ssl_mode(tmp_path, smtp, fake_keyring):

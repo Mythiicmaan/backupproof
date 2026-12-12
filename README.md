@@ -147,6 +147,13 @@ Then edit `sender` and `recipient`, and review each set. See
 
 Unknown keys are rejected, so a typo can't silently turn a check off.
 
+**One set per backup job.** `discover` lists only the drive's top-level folders. If one
+folder holds several separate backups, such as `Backups\AppOne` and `Backups\AppTwo` written
+by different apps, give each subfolder its own set (`path = 'Backups\AppOne'`). A single set
+for the parent folder only notices when *all* of them stop, because one app still writing
+keeps the "newest file" fresh. `discover` adds a reminder comment when it sees this layout.
+`backupproof discover --root H:\Backups` prints the subfolders as sets.
+
 ## Run
 
 ```powershell
@@ -189,6 +196,18 @@ Both use *If the task is already running: Do not start a new instance* (IgnoreNe
 and a 6-hour time limit. `pythonw.exe` means no console window pops up. A single-instance
 lock file also stops two checks (daily, logon, manual) from overlapping.
 
+**Pick a check time after your backup jobs.** If your backups run at night, schedule
+BackupProof an hour or two after they finish, so each check sees that night's fresh backup
+and never reads files that are still being written:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -DailyTime 05:00
+```
+
+Re-running the installer just updates the tasks. With a check shortly after a nightly
+backup, a `max_age_hours` of about 25 flags a single missed night. 48 tolerates one missed
+night and alerts on the second.
+
 If Windows refuses the logon trigger for a non-admin account, the installer creates a
 **Startup-folder shortcut** (`BackupProof catch-up.lnk`) that runs the same catch-up command
 at logon.
@@ -209,6 +228,8 @@ Gmail SMTP with STARTTLS (`smtp.gmail.com:587`). Any other SMTP server works via
   [app password](https://support.google.com/accounts/answer/185833).
 - A failed send never stops a check. It is recorded, shown in `report`, and retried on the
   next run.
+- Each email has a plain-text part and an HTML part in a fixed-width font, so the report
+  tables line up in Gmail and on phones.
 
 ## Where things live
 
@@ -258,6 +279,7 @@ Nothing on the backup drive is ever touched. To roll back to an earlier version:
 | `no_samples_completed` / `partial` | Sampled files are larger than the budget allows (e.g. 200 GB images). Raise `sample_budget_seconds` or lower `sample_size` for that set. |
 | Email: `SMTP login rejected` | Gmail needs 2-Step Verification and an app password. Changing your Google password revokes app passwords. Re-run `keyring set` with a new one. |
 | Email: `no password in Windows Credential Manager` | Run the `keyring set` command from HUMAN-STEPS for the exact `sender` address. |
+| `keyring set` printed red errors such as `The term '...' is not recognized` | The clipboard held terminal text, not the app password. Many terminals copy whatever you select, which replaces the clipboard. Its first line was saved as the password and the rest ran as commands (harmlessly). Run `keyring set` again, copy the app password fresh from Google, click once in the terminal without selecting anything, then paste. Or type the 16 letters by hand. |
 | `busy: another BackupProof check is running` | A scheduled check is in progress. Wait, or check Task Scheduler. |
 | `safety stop` | `%LOCALAPPDATA%` or `%TEMP%` points at the backup drive. BackupProof refuses to write there. |
 | Nothing happens at 02:00 | Run `Get-ScheduledTaskInfo -TaskName BackupProof-Daily`. Tasks run only while you are logged on, and the logon task catches up. Logs are in `%LOCALAPPDATA%\BackupProof\logs`. |
@@ -337,7 +359,9 @@ commands in a normal PowerShell in the repo folder.
   .venv\Scripts\python -m keyring set homeapps-smtp <sender>
   ```
 
-  Paste the app password when prompted (input is hidden).
+  Paste the app password when prompted. Nothing appears while you paste or type; that's
+  normal. Don't select any text in the terminal before pasting, because that can replace
+  the clipboard. Success is a plain prompt with no red text.
 - [ ] **5. Create the config.**
 
   ```powershell
@@ -345,9 +369,10 @@ commands in a normal PowerShell in the repo folder.
   ```
 
   Then open that file and set `sender` and `recipient`. Check that `[drive]` shows your
-  drive's label and serial. Remove sets you don't want, and adjust `max_age_hours` to how
-  often each backup really runs. Optionally add `source = '...'` for mirror or File History
-  sets.
+  drive's label and serial. Remove sets you don't want (one-time archives make poor
+  freshness checks), split folders that hold several backup jobs into one set each (see
+  [Configure](#configure)), and adjust `max_age_hours` to how often each backup really
+  runs. Optionally add `source = '...'` for mirror or File History sets.
 - [ ] **6. First check.** Run `.venv\Scripts\backupproof check` and confirm every set is OK.
   Fix any `access_denied` or `stale` findings using [Troubleshooting](#troubleshooting).
 - [ ] **7. Test email.** This verifies the flagged Gmail fact end to end.

@@ -131,6 +131,10 @@ if ($RemoveVenv -and (Test-Path -LiteralPath $VenvDir)) {
 }
 
 Write-Host ''
+if ($WhatIfPreference) {
+    Write-Host 'Preview finished (-WhatIf): nothing was changed. Run again without -WhatIf to uninstall.' -ForegroundColor Yellow
+    return
+}
 Write-Host 'Uninstall finished.' -ForegroundColor Green
 Write-Host 'Kept on purpose: the shared SMTP password (keyring service homeapps-smtp, used by other home apps).'
 Write-Host 'To remove it anyway: .venv\Scripts\python -m keyring del homeapps-smtp <sender>'

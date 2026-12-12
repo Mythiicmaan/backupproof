@@ -39,6 +39,20 @@ def test_render_with_identity(tmp_path):
     assert (cfg.drive.letter, cfg.drive.label, cfg.drive.serial, cfg.drive.root) == ("H:", "BACKUPDRIVE", "ABCD-1234", None)
 
 
+def test_tip_for_folder_with_several_backup_subfolders(tmp_path):
+    root = tmp_path / "drive"
+    for app in ("AppOne", "AppTwo", "AppThree"):
+        (root / "Backups" / app).mkdir(parents=True)
+        (root / "Backups" / app / "backup-2026-12-01.zip").write_bytes(b"x")
+    (root / "Single" / "Only").mkdir(parents=True)
+    (root / "Single" / "Only" / "f.txt").write_bytes(b"y")
+    text = render_config(discover(root))
+    assert "This folder has 3 subfolders (AppOne, AppThree, AppTwo)" in text
+    assert "path = 'Backups\\AppOne'" in text
+    assert text.count("subfolders (") == 1  # no tip for a folder with a single subfolder
+    parse_config(tomllib.loads(text))  # tip is comments only; config stays valid
+
+
 def test_empty_drive_still_gives_valid_config(tmp_path):
     (tmp_path / "blank").mkdir()
     cfg = parse_config(tomllib.loads(render_config(discover(tmp_path / "blank"))))

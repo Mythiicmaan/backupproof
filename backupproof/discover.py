@@ -20,6 +20,19 @@ class DiscoveredSet:
     name: str
     rel: str
     guess: FormatGuess
+    subfolders: list[str] = field(default_factory=list)  # immediate subfolders (names only)
+
+
+def _subfolders(path: str) -> list[str]:
+    try:
+        with os.scandir(path) as it:
+            return sorted(
+                (e.name for e in it if not e.is_symlink() and e.is_dir(follow_symlinks=False)
+                 and e.name.lower() not in SYSTEM_DIR_NAMES),
+                key=str.lower,
+            )
+    except OSError:
+        return []
 
 
 @dataclass
@@ -74,7 +87,7 @@ def discover(root: Path, *, letter: str | None = None, label: str | None = None,
             d.skipped.append(entry.name)
             continue
         guess = detect_format(Path(entry.path))
-        d.sets.append(DiscoveredSet(slugify(entry.name, used), entry.name, guess))
+        d.sets.append(DiscoveredSet(slugify(entry.name, used), entry.name, guess, _subfolders(entry.path)))
     if not d.sets:
         fmt = formats.MIRROR if d.loose_files else formats.EMPTY
         d.sets.append(DiscoveredSet("drive-root", "", FormatGuess(fmt, "no top-level folders; whole drive as one set")))
@@ -146,4 +159,13 @@ def render_config(d: Discovery) -> str:
             lines.append("# source = 'C:\\path\\to\\original'   # optional: SHA-256 compare against the source")
         if fmt == formats.UNKNOWN:
             lines.append("# Could not read this folder without admin rights; consider removing this set.")
+        if fmt == formats.MIRROR and len(s.subfolders) >= 2:
+            shown = ", ".join(s.subfolders[:5]) + (", ..." if len(s.subfolders) > 5 else "")
+            example = f"{s.rel}\\{s.subfolders[0]}"
+            lines += [
+                f"# This folder has {len(s.subfolders)} subfolders ({shown}).",
+                "# If each one is a separate backup (e.g. one per app), replace this set with one",
+                f"# set per subfolder, e.g. path = {toml_str(example)}, so an alert names the exact one",
+                "# that stopped. A single set only notices when ALL of them stop.",
+            ]
     return "\n".join(lines) + "\n"

@@ -7,6 +7,7 @@ When ``[email] enabled = false`` keyring is never imported or called.
 
 from __future__ import annotations
 
+import html
 import logging
 import smtplib
 import ssl
@@ -54,7 +55,21 @@ def build_message(email_cfg: EmailConfig, subject: str, body: str) -> EmailMessa
     msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain="backupproof.invalid")  # no hostname in headers
     msg.set_content(body)
+    # HTML alternative in a fixed-width font so the report tables line up in Gmail and phones.
+    msg.add_alternative(to_html(body), subtype="html")
     return msg
+
+
+def to_html(body: str) -> str:
+    pre_style = (
+        "font-family: Consolas, Menlo, 'Courier New', monospace; font-size: 13px; "
+        "line-height: 1.4; white-space: pre; margin: 0;"
+    )
+    return (
+        "<!DOCTYPE html><html><body>"
+        f'<pre style="{pre_style}">{html.escape(body)}</pre>'
+        "</body></html>"
+    )
 
 
 def send_email(email_cfg: EmailConfig, subject: str, body: str) -> None:
