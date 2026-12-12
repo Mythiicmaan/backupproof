@@ -175,6 +175,11 @@ if ($WhatIfPreference) {
     Write-Host 'Preview finished (-WhatIf): nothing was changed. Run again without -WhatIf to install.' -ForegroundColor Yellow
     return
 }
+if (Test-Path -LiteralPath (Join-Path $AppDir 'config.toml')) {
+    # Re-run (e.g. to change -DailyTime): setup is already done, don't repeat first-time steps.
+    Write-Host "Install finished. Daily check at $DailyTime; your existing config.toml was left unchanged." -ForegroundColor Green
+    return
+}
 Write-Host 'Install finished. Next steps (also in README -> HUMAN-STEPS):' -ForegroundColor Green
 Write-Host '  1. .venv\Scripts\python -m keyring set homeapps-smtp <sender>   (skip if another home app already set it)'
 Write-Host "  2. .venv\Scripts\backupproof discover --output `"$AppDir\config.toml`""

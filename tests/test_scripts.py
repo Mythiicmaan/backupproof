@@ -96,6 +96,10 @@ def test_install_task_settings():
         "New-StartupShortcut",
     ):
         assert needle in text, needle
+    # a re-run with an existing config must not repeat the first-time setup steps
+    rerun = text.index("Join-Path $AppDir 'config.toml'")
+    assert rerun < text.index("Next steps (also in README")
+    assert "existing config.toml was left unchanged" in text
 
 
 def test_uninstall_removes_everything():
