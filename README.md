@@ -310,15 +310,17 @@ The tests point `BACKUPPROOF_HOME`, `TEMP` and `TMP` at pytest temp folders and 
 real drives, real app data or real credentials. See [PLAN.md](PLAN.md) for milestones and
 [DECISIONS.md](DECISIONS.md) for design decisions and the preflight research.
 
+## License
+
+[MIT](LICENSE).
+
 ## HUMAN-STEPS
 
 Things only you can do: they need your accounts, your drive, or your decisions. Run the
 commands in a normal PowerShell in the repo folder.
 
-- [ ] **1. Review before publishing.** Read the code and docs. Check the commit author
-  identity that will become public with `git log --format="%an <%ae>"`; if needed, switch
-  to a GitHub noreply address before pushing. Pick a license and add a `LICENSE` file. No
-  license is included, because that needs your name.
+- [x] **1. Review before publishing.** Commits use a GitHub noreply identity, and the repo
+  is MIT-licensed under the GitHub handle (see [LICENSE](LICENSE)).
 - [ ] **2. Gmail app password.** Make sure 2-Step Verification is on for the sending Google
   account, then create an app password at <https://myaccount.google.com/apppasswords>.
   App passwords are not available for Workspace accounts that block them, or with Advanced

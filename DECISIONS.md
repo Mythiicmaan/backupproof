@@ -74,8 +74,9 @@ Design changes so BackupProof still works if F2 turns out false:
 - D4. Tests and smoke tests point `BACKUPPROOF_HOME` (the app-data override) and `TEMP`/`TMP`
   at pytest temp dirs, so they never touch the real `%LOCALAPPDATA%\BackupProof`, `%TEMP%` or
   any real drive. No test queries real volume information.
-- D5. No license file is added. A license line needs a copyright holder's name, which counts
-  as personal data here. Pick a license before publishing (HUMAN-STEPS).
+- D5. No license file was added during the unattended build, because a license line needs a
+  copyright holder's name. Later the owner chose MIT, with the GitHub handle as the holder
+  (no real name).
 
 ## Configuration and drive detection
 

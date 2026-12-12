@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "Read-only verifier that proves an external backup drive is fresh and restorable."
 readme = "README.md"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = ["keyring==25.7.0"]
 classifiers = [
     "Programming Language :: Python :: 3.14",
