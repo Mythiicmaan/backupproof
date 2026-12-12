@@ -56,6 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_report.add_argument("--days", type=int, default=7, help="history window in days (default 7)")
     p_report.add_argument("--weekly", action="store_true", help="print the weekly summary email text")
     p_report.add_argument("--send", action="store_true", help="email the weekly summary now (tests email setup)")
+    p_report.add_argument("--json", action="store_true", help="machine-readable JSON instead of text")
 
     p_disc = sub.add_parser("discover", help="read-only scan of the drive's top folders; prints a suggested config")
     g = p_disc.add_mutually_exclusive_group()
@@ -165,6 +166,14 @@ def cmd_check(args) -> int:
         log.warning("%s", exc)
         _err(f"busy: {exc}")
         return EXIT_OK if args.task else EXIT_BUSY
+    except Exception as exc:  # write locations were verified above, so status.json is safe to write
+        from backupproof.app import write_status
+
+        try:
+            write_status(error=repr(exc))
+        except OSError:
+            pass
+        raise
     _out(format_outcome(outcome))
     if outcome.skipped:
         return EXIT_OK
@@ -206,7 +215,13 @@ def cmd_report(args) -> int:
         _out(result)
         return EXIT_ERROR if "FAILED" in result else EXIT_OK
     with Store(paths.db_path()) as store:
-        if args.weekly:
+        if args.json:
+            import json
+
+            from backupproof.report import report_json
+
+            _out(json.dumps(report_json(store, now, days=args.days), indent=2))
+        elif args.weekly:
             subject, body = notify.build_summary(store, cfg or Config(), now)
             _out(f"Subject: {subject}\n\n{body}")
         else:

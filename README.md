@@ -9,7 +9,7 @@ and emails you only when it isn't.**
 | **Why** | Backups fail silently. A full drive, a disabled scheduled task or slow bit rot all look fine until the day you need a restore. BackupProof turns "I think my backups work" into a nightly, evidence-based answer. |
 | **Guarantee** | It never writes to the backup drive. Drive files are only ever opened `rb`, and every write location (database, logs, lock, temp copies, generated config) is checked to be outside the drive before use. |
 | **Stack** | Python 3.14, standard library only (`tomllib`, `sqlite3`, `smtplib`, `ctypes`, `msvcrt`) plus [`keyring`](#dependencies) for the SMTP password. Windows Task Scheduler for the schedule. No web server, no open ports, no admin rights at runtime. |
-| **How it is tested** | About 120 pytest tests, all on **fake data** in temp folders that simulate the drive. They cover every backup format, bit rot, stale sets, file-count drops, I/O errors, an unplugged or wrong drive, the time budget, temp cleanup, alert dedupe, weekly summary timing, a fake SMTP server with a fake keyring, the lock and catch-up. Fake drive files are made read-only and snapshotted (size, mtime, SHA-256) before and after, to prove nothing on the drive changes. A smoke test runs the real CLI as a subprocess with timeouts, including the exact `pythonw` command the scheduled task uses. |
+| **How it is tested** | 130+ pytest tests, all on **fake data** in temp folders that simulate the drive. They cover every backup format, bit rot, stale sets, file-count drops, I/O errors, an unplugged or wrong drive, the time budget, temp cleanup, alert dedupe, weekly summary timing, a fake SMTP server with a fake keyring, the lock and catch-up. Fake drive files are made read-only and snapshotted (size, mtime, SHA-256) before and after, to prove nothing on the drive changes. A smoke test runs the real CLI as a subprocess with timeouts, including the exact `pythonw` command the scheduled task uses. |
 
 ## Demo (fake data)
 
@@ -164,7 +164,7 @@ Unknown keys are rejected, so a typo can't silently turn a check off.
 | Command | What it does |
 |---|---|
 | `backupproof check` | Verify all sets now, store the results, email on FAIL. Options: `--set NAME` (repeatable), `--no-email`, `--catch-up`, `--task` |
-| `backupproof report` | Latest status per set, open problems, and 7 days of history (`--days N`). `--weekly` prints the summary email, `--send` emails it now |
+| `backupproof report` | Latest status per set, open problems, and 7 days of history (`--days N`). `--weekly` prints the summary email, `--send` emails it now, `--json` prints machine-readable JSON |
 | `backupproof discover` | Read-only scan of the drive's top-level folders, printing a suggested `config.toml` (`--drive H:`, `--root DIR`, `--output FILE`) |
 
 Global options: `--config FILE`, `-v`. `python -m backupproof ...` works the same way.
@@ -218,6 +218,7 @@ Gmail SMTP with STARTTLS (`smtp.gmail.com:587`). Any other SMTP server works via
 | Results database (SQLite) | `%LOCALAPPDATA%\BackupProof\backupproof.db` |
 | Logs (rotating, 5 x 1 MB) | `%LOCALAPPDATA%\BackupProof\logs\backupproof.log` |
 | Lock file | `%LOCALAPPDATA%\BackupProof\backupproof.lock` |
+| Heartbeat for watchdogs | `%LOCALAPPDATA%\BackupProof\status.json` (state, last run, failures; rewritten after every check) |
 | Temp restore copies | `%TEMP%\backupproof-*` (deleted during the run) |
 | SMTP password | Windows Credential Manager, service `homeapps-smtp` (shared with other home apps) |
 | Code + venv | the repo folder |
@@ -291,6 +292,9 @@ entry**, because BackupProof has no port or web endpoint:
 - A non-zero result means BackupProof itself crashed or is misconfigured (exit `2`). Backup
   problems found by a check still return `0` and are emailed by BackupProof itself.
 - Optional: also watch `BackupProof-Logon` with no interval, as information only.
+- Optional, richer signal: read `%LOCALAPPDATA%\BackupProof\status.json`. `updated_at` is
+  the epoch time of the last check, and `state` is `OK` / `WARN` / `FAIL` / `ERROR`. A
+  skipped catch-up keeps the previous result and adds `last_skip_at`.
 
 ## Development
 

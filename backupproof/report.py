@@ -131,7 +131,12 @@ def format_report(store: Store, now: float | None = None, days: int = 7) -> str:
                 human_hours(r["age_hours"]) if r["age_hours"] is not None else "-",
                 f"{r['file_count']:,}" if r["file_count"] is not None else "-",
                 human_bytes(r["total_bytes"]),
-                _samples_cell(r["sample_ok"] or 0, r["sample_done"] or 0, r["sample_target"] or 0, r["sample_partial"] or 0)
+                _samples_cell(
+                    r["sample_ok"] or 0,
+                    (r["sample_done"] or 0) + (r["sample_partial"] or 0),
+                    r["sample_target"] or 0,
+                    r["sample_partial"] or 0,
+                )
                 if r["sample_target"]
                 else "-",
             ]
@@ -166,6 +171,52 @@ def format_report(store: Store, now: float | None = None, days: int = 7) -> str:
             f"  {local_time(n['sent_at'])} {n['kind']}: {n['error']}" for n in failed_mail[-5:]
         ]
     return "\n".join(lines)
+
+
+def report_json(store: Store, now: float | None = None, days: int = 7) -> dict:
+    """Machine-readable report (``backupproof report --json``)."""
+    now = time.time() if now is None else now
+    last = store.last_completed_run()
+    sets = []
+    for r in store.latest_set_results():
+        sets.append(
+            {
+                "name": r["set_name"],
+                "path": r["rel_path"],
+                "format": r["format"],
+                "status": r["status"],
+                "checked_at": r["checked_at"],
+                "newest_age_hours": r["age_hours"],
+                "max_age_hours": r["max_age_hours"],
+                "file_count": r["file_count"],
+                "total_bytes": r["total_bytes"],
+                "samples": {
+                    "target": r["sample_target"],
+                    "ok": r["sample_ok"],
+                    "failed": r["sample_failed"],
+                    "partial": r["sample_partial"],
+                    "bytes_read": r["sample_bytes"],
+                },
+                "problems": [p.to_dict() for p in problems_from_json(r["problems"])],
+            }
+        )
+    runs = store.runs_since(now - days * 86400)
+    return {
+        "generated_at": now,
+        "last_run": None
+        if last is None
+        else {
+            "id": last["id"],
+            "trigger": last["trigger"],
+            "status": last["status"],
+            "started_at": last["started_at"],
+            "finished_at": last["finished_at"],
+            "drive_root": last["drive_root"],
+            "problems": [p.to_dict() for p in problems_from_json(last["problems"])],
+        },
+        "sets": sets,
+        "history": {"days": days, "runs": len(runs), "by_status": dict(Counter(r["status"] or "RUNNING" for r in runs))},
+    }
 
 
 def has_failures(outcome: RunOutcome) -> bool:

@@ -179,6 +179,13 @@ Design changes so BackupProof still works if F2 turns out false:
   example.com), `C:\Users\<name>` paths, tailnet hostnames, and this machine's user and
   computer name. The names are read at test time and never written down. The fake data
   uses names like `alice` and `DESKTOP-FAKE`.
+## Stretch (built after all MVP tests passed)
+
+- D35. `status.json` heartbeat in the app data folder, written atomically after every
+  check. A skipped catch-up keeps the last real result and adds `last_skip_at`. A crash
+  writes `state = ERROR`, but only after the write-location guard has passed. It gives
+  HubWatch a richer signal than the task result, with no port.
+- D36. `report --json` gives the same data as `report` in machine-readable form.
 - D16. Reading a file can update its NTFS last-access time, if the volume has access-time
   updates on. That is file-system metadata, not a write by BackupProof. Avoiding it would
   need a write-attributes handle, which would break the "read-only handles only" rule.
